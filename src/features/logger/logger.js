@@ -1,4 +1,7 @@
 import {gameLog, saveStateToStorage } from '../../core/state.js'
+import {updateDashboard} from '../dashboard/dashboard.js';
+import {loadTags, loadSchemes} from '../playbook/playbook.js';
+
 export let selectedHash = "";
 export let selectedFront = "";
 export let tagsArray = [];
@@ -6,7 +9,9 @@ export let schemesArray=[];
 export let playsArray=[];
 export let formationsArray=[];
 
-window.selectHash =function (hashValue){
+    let penaltyBtn = document.getElementById("penalty-btn");
+
+export function selectHash(hashValue){
     console.log("hash Clicked", hashValue);
     selectedHash=hashValue;
     let buttons=document.querySelectorAll("#hashContainer button");
@@ -18,7 +23,7 @@ window.selectHash =function (hashValue){
         }
     });
 }
-window.selectFront = function(frontValue){
+export function selectFront(frontValue){
     console.log("front Clicked", frontValue);
     let buttons=document.querySelectorAll("#frontContainer button");
     if (selectedFront === frontValue){
@@ -36,7 +41,7 @@ window.selectFront = function(frontValue){
     }
 }
 
-function resetPlaySelection(){
+export function resetPlaySelection(){
     //clear playcall selection
     let playButtons=document.querySelectorAll("#playbookContainer button");
     playButtons.forEach(btn=>btn.classList.remove('selected'));
@@ -63,7 +68,7 @@ function resetPlaySelection(){
     penaltyBtn.classList.remove('selected');
 }
 
-window.logPlay =function(){
+export function logPlay(){
     //get values from inputs
     let currentQuarter=+document.getElementById("quarter").value;
     console.log("Current Quarter:", currentQuarter);
@@ -95,8 +100,10 @@ window.logPlay =function(){
         yardsGained: +currentYards,
         isPenalty: isPenalty
     };
+    if (window.savePlayToCloud){
+        window.savePlayToCloud(playData);
+    }
     console.log(playData);
-    window.savePlayToCloud(playData);
     //print entire game log to browser console to verify
     console.log("Play Logged", playData);
     console.log("All Game Data:",gameLog);
@@ -117,7 +124,9 @@ window.logPlay =function(){
     document.getElementById("distance").value=nextDistance;
     console.log(nextDown);
     console.log(nextDistance);
-    updateDashboard();
+    if (typeof updateDashboard === "function"){
+        updateDashboard();
+    }
     resetPlaySelection();
 }
 
