@@ -413,17 +413,20 @@
                     alert("Please sign in first to reset log");
                     return;
                 }
+                console.log("selectedGame is: ", JSON.stringify(selectedGame))
                 try{
                     const q = query(collection(window.db, "archivedGames"), where("userId", "==", user.uid));
                     const Snapshot = await getDocs(q);
+                    console.log("archived query found: ",Snapshot.size,"docs");
+                    console.log("names: ",Snapshot.docs.map(d=>d.data().gameName));
                     const toDelete = Snapshot.docs.filter(d => {
-                        return !selectedGame || selectedGame === d.data().gameName === selectedGame;
+                        return !selectedGame || selectedGame === "all" ||d.data().gameName === selectedGame;
                     });
                     for (const d of toDelete){
                         await deleteDoc(doc(window.db, "archivedGames", d.id));
                     }
-                console.log("Deleted" + toDelete.length + " archived plays from cloud");
-                }   catch (e) {
+                console.log("Deleted " + toDelete.length + " archived plays from cloud");
+                }   catch (error) {
                     console.error("Error deleting archived plays from cloud:", error);
                     alert("Couldn't clear the cloud plays. Check the console for details");
                 }

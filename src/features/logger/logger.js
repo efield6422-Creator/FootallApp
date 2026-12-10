@@ -70,7 +70,7 @@ export function resetPlaySelection(){
 
 export function logPlay(){
     //get values from inputs
-    let gameName = document.getElementById("currentGameInput").value
+    let gameName = document.getElementById("currentGameInput").value.trim();
     let currentQuarter=+document.getElementById("quarter").value;
     console.log("Current Quarter:", currentQuarter);
     const isPenalty = penaltyBtn.classList.contains('active');
@@ -89,7 +89,7 @@ export function logPlay(){
     }
     //combine data into a single play object
     let playData={
-        gameName: document.getElementById("currentGameInput").value || "Unnamed Game",
+        gameName: document.getElementById("currentGameInput").value.trim() || "Unnamed Game",
         quarter: +currentQuarter,
         down: +currentDown,
         distance: +currentDistance,
