@@ -257,6 +257,13 @@ export function updateDashboard(){
             if(typeof window.deletePlaysFromCloud === "function") {
                 await window.deletePlaysFromCloud(selectedGame);
             }
+            const hasArchived = (window.lastArchivedPlays || []).some(p => selectedGame === "all" || p.gameName === selectedGame);
+            if (hasArchived && typeof window.deleteArchivedGameFromCloud === "function"){
+                const archivedMessage = selectedGame === "all" ? "all archived games" : 'the archived copy of "${selectedGame}"';
+                if (confirm('Also delete ${archivedMessage}? This cannot be undone.')){
+                    await window.deleteArchivedGameFromCloud(selectedGame);
+                }
+            }
             updateDashboard();
         });
 
