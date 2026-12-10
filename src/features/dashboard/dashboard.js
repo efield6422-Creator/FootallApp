@@ -207,7 +207,7 @@ export function updateDashboard(){
             const selectedFront = document.getElementById("filter-front").value;
             return gameLog.filter(play => {
                 //rejects play if it does not fit the selected filters
-                if (selectedGame !== "all" && play.game !== selectedGame) return false;
+                if (selectedGame !== "all" && play.gameName !== selectedGame) return false;
                 if (selectedQuarter !== "all" && String(play.quarter) !== selectedQuarter) return false;
                 if (selectedDown !== "all" && String(play.down) !== selectedDown) return false;
                 if (selectedFormation !== "all" && (!play.formations || !play.formations.includes(selectedFormation))) return false;
@@ -249,7 +249,7 @@ export function updateDashboard(){
                 gameLog = [];
                 localStorage.removeItem("savedGame");
             } else {
-                gameLog = gameLog.filter(p=>p.game !== selectedGame);
+                gameLog = gameLog.filter(p=>p.gameName !== selectedGame);
             }
             updateDashboard();
         });
