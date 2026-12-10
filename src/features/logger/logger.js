@@ -70,6 +70,7 @@ export function resetPlaySelection(){
 
 export function logPlay(){
     //get values from inputs
+    let gameName = document.getElementById("currentGameInput").value
     let currentQuarter=+document.getElementById("quarter").value;
     console.log("Current Quarter:", currentQuarter);
     const isPenalty = penaltyBtn.classList.contains('active');
@@ -88,6 +89,7 @@ export function logPlay(){
     }
     //combine data into a single play object
     let playData={
+        gameName: document.getElementById("currentGameInput").value || "Unnamed Game",
         quarter: +currentQuarter,
         down: +currentDown,
         distance: +currentDistance,
@@ -101,7 +103,7 @@ export function logPlay(){
         isPenalty: isPenalty
     };
     if (window.savePlayToCloud){
-        window.savePlayToCloud(playData);
+        window.savePlayToCloud(playData,gameName);
     }
     console.log(playData);
     //print entire game log to browser console to verify

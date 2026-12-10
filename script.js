@@ -1,4 +1,6 @@
     import './src/features/logger/logger.js';
+    import { updateDashboard,renderSchemeChart,renderSchemeChartEff, getFilteredPlays,successfulPlay, populateFilterDropdowns} from './src/features/dashboard/dashboard.js';
+    import {loadPlaybook,loadTags, loadFormations,loadSchemes } from './src/features/playbook/playbook.js';
     import {playbook, availableSchemes, availableTags, availableFormations, gameLog, setGameLog, saveStateToStorage} from './src/core/state.js';
     console.log("loaded property")
         //Custom Playbook list
@@ -9,8 +11,7 @@
         loadPlaybook();
         loadTags();
         loadSchemes();
-        let myChart = null;
-        let myChartEff = null;
+
         //Login Variables
         const authEmail = document.getElementById("authEmail");
         const authPassword = document.getElementById("authPassword");
@@ -188,246 +189,116 @@
         
         //Store logged in-game plays
 
-       
 // kisten for updates from fireBase
         window.onPlaysUpdated = function(cloudPlays){
-            gameLog = cloudPlays;
+            setGameLog(cloudPlays);
             updateDashboard();
         };
-        function updateDashboard(){
-            populateFilterDropdowns();
-            const dataToDisplay = getFilteredPlays();
-                let totalYards=0;
-                //Calculate total yards
-                dataToDisplay.forEach(play=>{
-                    totalYards+= +play.yardsGained;
-                });
-                //Calulate AVG yards
-                let totalPlays=dataToDisplay.length;
-                //Avoid dividing by zero
-                let avgYards=totalPlays>0?(totalYards/totalPlays).toFixed(1):0;
-                //Update HTML Displays
-                document.getElementById("totalPlays").innerText=totalPlays;
-                document.getElementById("totalYards").innerText=totalYards;
-                document.getElementById("avgYards").innerText=avgYards;
-            // Scheme Breakdwon Stats
-                let schemeStats={};
-                dataToDisplay.forEach(play=>{
-                    if (play.schemes){
-                        play.schemes.forEach(scheme=>{
-                            if (scheme === "None") return;
-
-                            if (!schemeStats[scheme]){
-                                schemeStats[scheme]={calls:0, totalYards:0, successful:0};
-                            }
-                            schemeStats[scheme].calls++;
-                            schemeStats[scheme].totalYards+=play.yardsGained;
-                            if (successfulPlay(play)){
-                                schemeStats[scheme].successful++;
-                            }
-                        });
-                    }
-                });
-//Load/Populate Scheme Counts chart 
-                let labels = Object.keys(schemeStats);
-                let dataCounts = labels.map(scheme => schemeStats[scheme].calls);
-                renderSchemeChart(labels, dataCounts);
-//Load/Populate Scheme Efficiency Chart
-                let efficiencyData = labels.map(scheme => {
-                    let stats = schemeStats[scheme];
-                    return Math.round((stats.successful / stats.calls) * 100);
-                });
-                renderSchemeChartEff(labels, efficiencyData);
-                // Update Scheme Breakdown Display
-                let container=document.getElementById("playBreakDownContainer");
-                let tableHtml="<table border='1' cellPadding='5'><tr><th>Scheme</th><th>Calls</th><th>Total Yards</th><th>Avg Yards</th><th>Success Rate</th></tr>";
-                for (let scheme in schemeStats){
-                    let stats=schemeStats[scheme];
-                    let avgYards=(stats.totalYards/stats.calls).toFixed(1);
-                    let successRate=Math.round((stats.successful/stats.calls)*100).toFixed(1)+"%";
-                    tableHtml+=`<tr><td>${scheme}</td><td>${stats.calls}</td><td>${stats.totalYards}</td><td>${avgYards}</td><td>${successRate}</td></tr>`;
-                }
-                tableHtml+="</table>";
-                container.innerHTML=tableHtml;
-            }
-            updateDashboard();
         
         
-//Function to determine if a play is successful based on down, distance, and yards gained
-        function successfulPlay(play){
-            let down = play.down;
-            let distance = play.distance;
-            let yardsGained = play.yardsGained;
-            if (down === 1) return yardsGained >= .5 * distance;
-            if (down === 2) return yardsGained >= .7 * distance;
-            if (down === 3 || down === 4) return yardsGained >= distance;
-            return false;
-        }
-//set yards to 0 for incomplete pass
-        let incompleteBtn = document.getElementById("incomplete-btn");
-        let sackBtn = document.getElementById("sack-btn");
-        let penaltyBtn = document.getElementById("penalty-btn");
-        incompleteBtn.addEventListener('click', ()=>{
-            incompleteBtn.classList.toggle('selected');
-            document.getElementById('yardsGained').value = 0;
-        });
-        sackBtn.addEventListener('click',()=>{
-            sackBtn.classList.toggle('selected');
-            const yardsInput = document.getElementById('yardsGained');
-            yardsInput.focus();
-            yardsInput.select();
-        });
-        penaltyBtn.addEventListener('click',() =>{
-            penaltyBtn.classList.toggle('selected');
-        });
 
-//render Pie Chart for Scheme Counts
-        function renderSchemeChart(labels, dataCounts){
-            const ctx = document.getElementById('schemeChart').getContext('2d');
-            if (myChart) {
-                myChart.destroy(); // Destroy the previous chart instance
-            } 
-            if(labels.length === 0 || dataCounts.length === 0){ 
+        document.getElementById("archiveGameBtn").addEventListener("click", async () => {
+            let gameName = document.getElementById("currentGameInput").value.trim();
+            
+            if (!gameName) {
+                alert("Please enter the name of the game you want to archive in the Log Play tab first!");
                 return;
             }
-            myChart = new Chart(ctx, {
-                type: 'pie',
-                data:{
-                    labels: labels,
-                    datasets:[{
-                        data: dataCounts,
-                        backgroundColor:[
-                            '#ff6b00',
-                            '#38bdf8', 
-                            '#10b981',
-                            '#3b82f6', 
-                            '#64748b',
-                            '#e67e22', 
-                            '#1abc9c', 
-                            '#34495e'
-                        ],
-                        borderColor: '#1e2631',
-                        borderWidth: 2
-                    }]
-                },
-                options:{
-                    responsive:true,
-                    maintainAspectRatio: true,
-                    plugins:{
-                        legend:{
-                            position:'bottom'
-                        }
+
+            // Filter local plays matching this game name
+            let gamePlays = gameLog.filter(play => play.gameName === gameName);
+
+            if (gamePlays.length === 0) {
+                alert("No plays found for game: " + gameName);
+                return;
+            }
+
+            if (confirm(`Are you sure you want to archive ${gamePlays.length} plays for "${gameName}"?`)) {
+                try {
+                    // Save each play into an 'archivedGames' collection in Firebase
+                    for (let play of gamePlays) {
+                        await window.saveArchivedPlayToCloud(play, gameName);
                     }
+                    alert(`Successfully archived ${gameName}!`);
+                } catch (error) {
+                    console.error("Error archiving game:", error);
+                    alert("Failed to archive game. Check console for details.");
                 }
-            });
-        }
-//Bar Chart For Scheme Efficiency 
-        function renderSchemeChartEff(labels, efficiencyData){
-            const ctx = document.getElementById('schemeEfficiencyChart').getContext('2d');
-            if (myChartEff) {
-                myChartEff.destroy(); // Destroy the previous chart instance
-            }
-            if(labels.length === 0 || efficiencyData.length === 0){ 
-                return;
-            }
-            myChartEff = new Chart(ctx, {
-                type: 'bar',
-                data:{
-                    labels: labels,
-                    datasets:[{
-                        label: 'Efficiency (%)',
-                        data: efficiencyData,
-                        backgroundColor:[
-                            '#ff6b00',
-                            '#38bdf8', 
-                            '#10b981',
-                            '#3b82f6', 
-                            '#64748b',
-                            '#e67e22', 
-                            '#1abc9c', 
-                            '#34495e'
-                        ]
-                    }]
-                },
-                options:{
-                    responsive:true,
-                    maintainAspectRatio: false,
-                    scales:{
-                        x:{ticks:{color:'#f0f4f8'}, grid:{color:'#2e3846'}},
-                        y: {ticks:{color:'#f0f4f8'}, grid:{color:'#2e3846'}}}
-                    },
-                    plugins: [{
-                        id: 'barValues',
-                        afterDatasetsDraw(chart){
-                            const {ctx} = chart;
-                            ctx.save();
-                            ctx.font = 'bold 12px Arial';
-                            ctx.fillStyle = '#f0f4f8';
-                            ctx.textAlign = 'center';
-                            ctx.textBaseline = 'bottom';
-                            chart.data.datasets.forEach((dataset, datasetIndex)=>{
-                                const meta = chart.getDatasetMeta(datasetIndex);
-                                meta.data.forEach((bar, index)=>{
-                                    const value = dataset.data[index];
-                                    if (value !== undefined && value !== null){
-                                    ctx.fillText(value + '%', bar.x, bar.y - 5);
-                                    }
-                                });
-                            });
-                            ctx.restore();
-                        }
-                    }]
-            });
-        }
-        //Filter Plays Function for Charts
-        function getFilteredPlays(){
-            const selectedQuarter = document.getElementById("filter-quarter").value;
-            const selectedDown = document.getElementById("filter-down").value;
-            const selectedFormation = document.getElementById("filter-formation").value;
-            const selectedFront = document.getElementById("filter-front").value;
-            return gameLog.filter(play => {
-                //rejects play if it does not fit the selected filters
-                if (selectedQuarter !== "all" && String(play.quarter) !== selectedQuarter) return false;
-                if (selectedDown !== "all" && String(play.down) !== selectedDown) return false;
-                if (selectedFormation !== "all" && (!play.formations || !play.formations.includes(selectedFormation))) return false;
-                if (selectedFront !== "all" && play.front !== selectedFront) return false;
-                return true;
-            });
-        }
-        //End of Filtered Plays Function
-
-        //Function to Auto-Populate the formation and front dropdowns
-        function populateFilterDropdowns(){
-            const formationsSelect = document.getElementById("filter-formation");
-            const frontsSelect = document.getElementById("filter-front");
-            const uniqueFormations = [...new Set(gameLog.flatMap(p=>p.formations || []))].filter(f=>f && f !=="none");
-            const uniqueFronts = [...new Set(gameLog.map(p=>p.front ? p.front.trim() :''))].filter(Boolean);
-            const currentFormation = formationsSelect.value;
-            const currentFront = frontsSelect.value;
-            formationsSelect.innerHTML = '<option value = "all">All Formations</option>';
-            uniqueFormations.forEach(formation => {
-                formationsSelect.innerHTML += `<option value="${formation}">${formation}</option>`;
-            });
-            formationsSelect.value = currentFormation;
-
-            frontsSelect.innerHTML = '<option value = "all">All Fronts</option>';
-            uniqueFronts.forEach(front => {
-                frontsSelect.innerHTML += `<option value="${front}">${front}</option>`;
-            });
-            frontsSelect.value = currentFront;
-        }
-        //end of Auto-Populate the formation and front dropdowns
-
-        //Reset Game log to clear all entries
-        document.getElementById("resetGameLog").addEventListener("click",function(){
-            if (confirm("Are you sure you want to reset the game log? This cannot be undone.")){
-                gameLog = [];
-                localStorage.removeItem("savedGame");
-                updateDashboard();
             }
         });
+
     if ('serviceWorker' in navigator){
         navigator.serviceWorker.register('sw.js')
             .then(()=> console.log('Service Worker registered successfully'))
             .catch((error)=>console.error('Service Worker resistration failed:',error));
     }
+    
+    window.liveCloudPlays = [];
+    document.getElementById("gameSelector").addEventListener("change", async (e) => {
+    let selectedGame = e.target.value;
+    let currentGame = document.getElementById("currentGameInput")? document.getElementById("currentGameInput").value.trim() : "";
+    const user = window.auth.currentUser;
+    
+    if (selectedGame === "all") {
+        // Fallback to regular active game log / season totals
+        setGameLog(window.liveCloudPlays);
+        updateDashboard();
+    } else if (selectedGame === currentGame) {
+        let currentFilteredPlays = window.liveCloudPlays.filter(p => p.gameName === currentGame);
+        setGameLog(currentFilteredPlays);
+        updateDashboard();
+        console.log (`loaded ${currentFilteredPlays.length}`)
+    } else {
+        if (!user) return;
+
+        try {
+            // Call our new helper function
+            let archivedGamePlays = await window.fetchArchivedGamePlays(user.uid, selectedGame);
+
+            setGameLog(archivedGamePlays);
+            updateDashboard();
+            console.log(`Loaded ${archivedGamePlays.length} plays for archived game: ${selectedGame}`);
+                } catch (error) {
+                    console.error("Error fetching archived game plays:", error);
+                }
+            }
+        });
+
+        window.updateArchivedGamesDropdown = function (archivedGames) {
+    let selector = document.getElementById("gameSelector");
+    if (!selector) return;
+    
+    // Keep "Season Totals" as the default first option
+    selector.innerHTML = '<option value="all">Season Totals</option>';
+    
+    // Grab the active game name currently being typed in the logger tab
+    let currentGame = document.getElementById("currentGameInput") ? document.getElementById("currentGameInput").value.trim() : "";
+    
+    // If there is an active game, add it as an option at the top
+    if (currentGame) {
+        let activeOption = document.createElement("option");
+        activeOption.value = currentGame;
+        activeOption.textContent = currentGame + " (Current Game)";
+        selector.appendChild(activeOption);
+
+    }
+
+    // Extract unique game names from the archived plays
+    let uniqueGames = [...new Set(archivedGames.map(game => game.gameName))];
+    
+    // Create an option element for each archived game
+    uniqueGames.forEach(gameName => {
+        if (gameName !== currentGame) {
+            let option = document.createElement("option");
+            option.value = gameName;
+            option.textContent = gameName;
+            selector.appendChild(option);
+        }
+    });
+    document.getElementById("currentGameInput").addEventListener("input", () => {
+        if (typeof window.updateArchivedGamesDropdown !== "undefined" && typeof updateArchivedGamesDropdown === "function")
+            window.updateArchivedGamesDropdown(window.lastArchivedPlays);
+    });
+};
+
+    

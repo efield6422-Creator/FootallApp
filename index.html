@@ -47,6 +47,12 @@
                 </div>
             </div>
         </div>
+        <div class="card">
+            <label for="gameSelector"><h2>View Mode:</h2></label>
+            <select id="gameSelector" class="select-btns">
+                <option value="all">Season Totals</option>
+            </select>
+        </div>
         <div class = 'card'>
             <div class = "card-filter-bar">
                 <h3>Situational Filters</h3>
@@ -97,38 +103,63 @@
             </div>
             <div id="playBreakDownContainer"></div>
         </div>
-    </div>
-    <div id="playbookTab" class="tab-content">
-        <div class = 'card'>
-            <h2>Playbook</h2>
-            <button type="button" id="downloadTemplateButton" class="select-btns">Download CSV Template</button>
-            <input type="file" id="csvFileInput" accept=".csv">
-            <button type="button" id="importCsvButton" class="add-btn">Import CSV</button>
-            <button type="button" id="exportGameLog" class="add-btn">Export Game Log</button>
+        <div class="card">
+            <h2>Game Management</h2>
             <button type="button" id="resetGameLog" class="delete-btn">Reset Game Log</button>
         </div>
+    </div>
+    <div id="playbookTab" class="tab-content">
+        
         <div class="card">
-            <!--Add Custom General Formation-->
-            <label for="newFormationInput">Add Custom Formation:</label>
-            <input type="text" id="newFormationInput" placeholder="e.g. Deuce Rt">
-            <button type="button" id="addFormationButton" class="add-btn">Add Formation</button>
-            <!--Add Custom Playcall-->
-            <label for="newPlayInput">Add Custom Play:</label>
-            <input type="text" id="newPlayInput" placeholder="e.g. Option">
-            <button type="button" id="addPlayButton" class="add-btn">Add Play</button>
-            <!--Add Custom Tag-->
-            <label for="newTagInput">Add Custom Tag:</label>
-            <input type="text" id="newTagInput" placeholder="e.g. Speed">
-            <button type="button" id="addTagButton" class="add-btn">Add Tag</button>
-            <!--Add Custom General Scheme-->
-            <label for="newSchemeInput">Add Custom Scheme:</label>
-            <input type="text" id="newSchemeInput" placeholder="e.g. Duo">
-            <button type="button" id="addSchemeButton" class="add-btn">Add Scheme</button>
+            <h2>Custom Playbook</h2>
+            <div class="two-column">
+                <!--Add Custom General Formation-->
+                <div class="card sub-card">
+                    <label for="newFormationInput">Add Custom Formation:</label>
+                    <input type="text" id="newFormationInput" placeholder="e.g. Deuce Rt">
+                    <button type="button" id="addFormationButton" class="add-btn">Add Formation</button>
+                </div>
+                    <!--Add Custom Playcall-->
+                <div class="card sub-card">
+                    <label for="newPlayInput">Add Custom Play:</label>
+                    <input type="text" id="newPlayInput" placeholder="e.g. Option">
+                    <select id="playSchemeDropdown" class = "select-btns">
+                        <option value="">Select a Scheme</option>
+                    </select>
+                    <button type="button" id="addPlayButton" class="add-btn">Add Play</button>
+                </div>
+                <!--Add Custom Tag-->
+                <div class="card sub-card">
+                    <label for="newTagInput">Add Custom Tag:</label>
+                    <input type="text" id="newTagInput" placeholder="e.g. Speed">
+                    <button type="button" id="addTagButton" class="add-btn">Add Tag</button>
+                </div>
+                <!--Add Custom General Scheme-->
+                <div class="card sub-card">
+                    <label for="newSchemeInput">Add Custom Scheme:</label>
+                    <input type="text" id="newSchemeInput" placeholder="e.g. Duo">
+                    <button type="button" id="addSchemeButton" class="add-btn">Add Scheme</button>
+                </div>
+            </div>
+        </div>
+        <div class = 'card'>
+            <h2>Game Data & Management</h2>
+            <div class="button-group">
+                <button type="button" id="downloadTemplateButton" class="select-btns">Download CSV Template</button>
+                <button type="button" id="exportGameLog" class="add-btn">Export Game Log</button>
+                <button type="button" id="archiveGameBtn" class="add-btn">Archive Game</button>
+                <button type="button" id="importCsvButton" class="add-btn">Import CSV</button>
+                <input type="file" id="csvFileInput" accept=".csv">
+            </div>
         </div>
     </div>
         <div id="inputTab" class="tab-content active">
         <form id="playForm" class="form-grid">
-            <div class = 'card'>
+            <div class = "card">
+                <label for="currentGameInput"><h2>Current Game:</h2></label>
+                <input type="text" id="currentGameInput" placeholder="e.g. Week 1 vs. Team Name" class="select-btns">
+            </div>
+            <div class="card">
                 <label for="quarter"><h2>Quarter:</h2></label>
                 <select id = "quarter" class = "select-btns">
                     <option value="1">Q1</option>
@@ -230,6 +261,7 @@
                 persistentLocalCache,
                 collection, 
                 addDoc,
+                getDocs,
                 onSnapshot, 
                 query,
                 where,
@@ -243,19 +275,22 @@
                 appId: "1:114856979175:web:f6adfde1eecace65a55042",
                 measurementId: "G-8PZ72X51MC"
             };
+            import {setGameLog} from "./src/core/state.js";
             const app = initializeApp(firebaseConfig);
             const auth  = getAuth(app);
+            window.auth = auth;
             window.db = initializeFirestore(app, {
                 localCache: persistentLocalCache()
             });
             //Helper function to save plays to Firebase
-            window.savePlayToCloud = async function (playData) {
+            window.savePlayToCloud = async function (playData, gameName) {
                 const user = auth.currentUser;
                 if (!user){
                     alert("Please Sign in to save plays");
                     return;
                 }
                 playData.userId = user.uid;
+                playData.gameName = gameName;
                 try{
                     await addDoc(collection(window.db, "plays"), playData);
                     console.log("Play Saved to cloud");
@@ -269,12 +304,29 @@
                 if (unsubscribeFromPlays) unsubscribeFromPlays();
                 if (user) {
                     console.log("User is signed in:", user.email , "UID:", user.uid);
+                    const archivedQuery = query(collection(window.db, "archivedGames"), where("userId", "==", user.uid));
+                    onSnapshot(archivedQuery, (snapshot) => {
+                        let archivedPlays = [];
+                        snapshot.forEach((doc) => {
+                            archivedPlays.push(doc.data());
+                        });
+                        window.lastArchivedPlays = archivedPlays;
+                        if (typeof window.updateArchivedGamesDropdown === "function") {
+                            window.updateArchivedGamesDropdown(archivedPlays);
+                        }
+                    });
                     const q  = query(collection(window.db, "plays"), where("userId", "==", user.uid));
                     unsubscribeFromPlays = onSnapshot(q, (snapshot) => {
                         let cloudPlays = [];
                         snapshot.forEach((doc) => {
                             cloudPlays.push(doc.data());
                         });
+                        window.liveCloudPlays = cloudPlays;
+
+                        let selector = document.getElementById("gameSelector");
+                        if (!selector || selector.value === "all"){ 
+                            setGameLog(window.liveCloudPlays);
+                        }
                         console.log("Real-time Cloud Plays for User:", cloudPlays);
                         if (typeof window.onPlaysUpdated === "function") {
                             window.onPlaysUpdated(cloudPlays);
@@ -295,6 +347,40 @@
             };
             window.signOutUser = () => {
                 return signOut(auth);
+            };
+            window.saveArchivedPlayToCloud = async function (playData, gameName) {
+                const user = auth.currentUser;
+                if (!user){
+                    alert("Please Sign in to archive plays");
+                    return;
+                }
+                playData.userId = user.uid;
+                playData.gameName = gameName;
+                try{
+                    await addDoc(collection(window.db, "archivedGames"), playData);
+                    console.log("Play Archived to cloud");
+                } catch (error) {
+                    console.error("Error archiving play:", error);
+                }
+            };
+            window.fetchArchivedGamePlays = async function (userId, selectedGame) {
+                try {
+                    const q = query(
+                        collection(window.db, "archivedGames"), 
+                        where("userId", "==", userId), 
+                        where("gameName", "==", selectedGame)
+                    );
+                    const querySnapshot = await getDocs(q);
+                    let archivedGamePlays = [];
+                    querySnapshot.forEach((doc) => {
+                        archivedGamePlays.push(doc.data());
+                    });
+                    console.log("Fetched archived plays raw data", archivedGamePlays);
+                    return archivedGamePlays;
+                } catch (error) {
+                    console.error("Error fetching archived game plays:", error);
+                    return [];
+                }
             };
         </script>
     <script type ="module" src="script.js"></script>

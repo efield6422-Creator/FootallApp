@@ -33,12 +33,16 @@ import { schemesArray, tagsArray, formationsArray } from '../logger/logger.js';
         // Create/display new plays from input field
         let playbookContainer = document.getElementById("playbookContainer");
         let newPlayInput = document.getElementById("newPlayInput"); 
+        let activeScheme = document.getElementById("playSchemeDropdown").value;
         let addPlayButton = document.getElementById("addPlayButton");
         addPlayButton.onclick = function addPlay(){
             let newPlay = newPlayInput.value.trim();
             let exists = playbook.some(p=>(typeof p === "object" ? p.play:p) === newPlay);
             if(newPlay && !exists){
-                let activeScheme = schemesArray.length>0 ? schemesArray[0]:"";
+                let activeScheme = document.getElementById("playSchemeDropdown").value;
+                if (activeScheme === "" || activeScheme===null){
+                    return;
+                }
                 playbook.push({play:newPlay, scheme:activeScheme});
                 localStorage.setItem("savedPlays", JSON.stringify(playbook));
                 loadPlaybook();
@@ -61,12 +65,17 @@ import { schemesArray, tagsArray, formationsArray } from '../logger/logger.js';
 
 export function loadSchemes(){
             let container = document.getElementById("schemesContainer");
-            container.innerHTML=""; //clear the selction of old buttons
+            container.innerHTML="";
+            document.getElementById("playSchemeDropdown").innerHTML = "<option value=''>Select a Scheme...</option>"; //clear the selction of old buttons
             //loops through each scheme to ensure no cop y and add X to each button
             availableSchemes.forEach(scheme=>{
                 let wrapper=document.createElement("span");
                 wrapper.classList.add("btn-pill");
                 wrapper.style.marginRight="8px";
+                //create options for dropdown for attachin gplay to a scheme
+                let option = document.createElement("option");
+                option.value = scheme;
+                option.textContent = scheme;
                 //change background color for used/unused buttons
                 let button=document.createElement("button");
                 button.classList.add("select-btns");
@@ -104,6 +113,7 @@ export function loadSchemes(){
                 };
                 wrapper.appendChild(button);
                 wrapper.appendChild(deleteBtn);
+                document.getElementById("playSchemeDropdown").appendChild(option);
                 container.appendChild(wrapper);
             });
         }
@@ -235,14 +245,14 @@ export function loadFormations(){
                             //highlight button clicked/Clear color is clicked again
                             if (isAlreadySelected){
                                 selectedInput.value = "";
-                                schemesArray = [];
+                                schemesArray.length=0;
                                 loadSchemes();
                             } else {
                                 button.classList.add('selected');
                                 selectedInput.value = playName;
                             }
                             //Save Selected PLay into Hidden Input
-                            schemesArray = [];
+                            schemesArray.length=0;
                             let schemesBtns = document.querySelectorAll("#schemesContainer .select-btns")
                             schemesBtns.forEach(btn => btn.classList.remove('selected'));
                             console.log("looking for scheme:", schemeName)
