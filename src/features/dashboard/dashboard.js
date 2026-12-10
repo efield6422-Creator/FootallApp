@@ -1,4 +1,4 @@
-import { gameLog} from "../../core/state.js";
+import { gameLog, setGameLog} from "../../core/state.js";
 
 
         let myChart = null;
@@ -240,16 +240,22 @@ export function updateDashboard(){
         //end of Auto-Populate the formation and front dropdowns
 
         //Reset Game log to clear all entries
-        document.getElementById("resetGameLog").addEventListener("click",function(){
+        document.getElementById("resetGameLog").addEventListener("click",async function(){
             const selectedGame = document.getElementById("gameSelector").value;
-            let confirmMessage = selectedGame === "all"    
+            const confirmMessage = selectedGame === "all"    
             ? "the season" 
             : "this game";
-            if (confirm("Are you sure you want to reset " + confirmMessage + "? This cannot be undone.")){
-                gameLog = [];
-                localStorage.removeItem("savedGame");
+            if (!confirm("Are you sure you want to reset " + confirmMessage + "? This cannot be undone.")){
+                return;
+            }
+            if (selectedGame === "all") {
+                setGameLog([]);
             } else {
-                gameLog = gameLog.filter(p=>p.gameName !== selectedGame);
+                setGameLog(gameLog.filter(p=>p.gameName !== selectedGame));
+            }
+            localStorage.setItem("savedGame", JSON.stringify(gameLog));
+            if(typeof window.deletePlaysFromCloud === "function") {
+                await window.deletePlaysFromCloud(selectedGame);
             }
             updateDashboard();
         });

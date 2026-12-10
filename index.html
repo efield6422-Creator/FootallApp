@@ -261,6 +261,8 @@
                 persistentLocalCache,
                 collection, 
                 addDoc,
+                deleteDoc,
+                doc,
                 getDocs,
                 onSnapshot, 
                 query,
@@ -380,6 +382,28 @@
                 } catch (error) {
                     console.error("Error fetching archived game plays:", error);
                     return [];
+                }
+            };
+
+            window.deletePlaysFromCloud = async function(selectedGame){
+                const user = auth.currentUser;
+                if (!user){
+                    alert("Please sign in first to reset log");
+                    return;
+                }
+                try{
+                    const q = query(collection(window.db, "plays"), where("userId", "==", user.uid));
+                    const Snapshot = await getDocs(q);
+                    const toDelete = Snapshot.docs.filter(d => {
+                        return !selectedGame || selectedGame === d.data().gameName === selectedGame;
+                    });
+                    for (const d of toDelete){
+                        await deleteDoc(doc(window.db, "plays", d.id));
+                    }
+                console.log("Deleted" + toDelete.length + " plays from cloud");
+                }   catch (e) {
+                    console.error("Error deleting plays from cloud:", error);
+                    alert("Couldn't clear the cloud plays. Check the console for details");
                 }
             };
         </script>
